@@ -1,0 +1,35 @@
+{
+    "app": {
+        "response": {
+            "provide-credentials": "Please provide valid PhonePe credentials.",
+            "cart-not-found": "No active cart found. Please add items to your cart before proceeding to payment.",
+            "phonepe-payment-reference-missing": "PhonePe payment reference missing.",
+            "phonepe-payment-pending": "Your PhonePe payment is still pending. Please complete it or wait a moment and check again.",
+            "phonepe-payment-failed": "Your PhonePe payment has failed. Please try again.",
+            "invalid-transaction": "Invalid transaction. Please try again.",
+            "payment-success": "Your payment was successful. Your order has been placed.",
+            "order-creation-failed": "There was an issue creating your order after payment. Please contact support.",
+            "supported-currency-error": "The currency :currency is not supported. Supported Currencies: :supportedCurrencies."
+        },
+        "title": "PhonePe",
+        "description": "Pay with UPI, cards or net banking on PhonePe.",
+        "status": {
+            "title": "Payment for order #:order",
+            "amount": "Amount to pay: :amount",
+            "waiting": "We are waiting for PhonePe to confirm your payment. This page checks again in a few seconds.",
+            "failed": "The PhonePe payment was not completed. No money was taken for it. You can try again.",
+            "canceled": "This order has been canceled. If you paid for it anyway, please contact the store: the payment will be settled.",
+            "unavailable": "PhonePe cannot take this payment right now. Please try again later or contact the store.",
+            "check": "Check again",
+            "retry": "Pay with PhonePe",
+            "continue": "Continue to PhonePe",
+            "cart": "Back to the cart"
+        },
+        "comment": {
+            "paid": "PhonePe: :amount paid (PhonePe order :order, transaction :transaction).",
+            "canceled-paid": "PhonePe: :amount paid (transaction :transaction) after the order was canceled. Reconcile it by hand.",
+            "second-payment": "PhonePe: another payment of this order was confirmed (transaction :transaction). Refund it.",
+            "mismatch": "PhonePe: the status of :merchant_order does not match this order (:reason). Nothing was settled."
+        }
+    }
+}

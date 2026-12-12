@@ -1,0 +1,25 @@
+{% call(slot_name) component("shop::layouts", {"has-feature": false}, slots=["title"]) %}{% if slot_name == "title" %}{{ title }}{% else %}
+{% if mode == "waiting" %}<meta http-equiv="refresh" content="5;url={{ check_url }}">{% endif %}
+<div class="container px-15 max-lg:px-8 max-md:px-4">
+    <div class="phonepe mx-auto my-10 max-w-xl rounded-xl border border-zinc-200 p-8 text-center max-md:p-5" data-phonepe-status="{{ mode }}">
+        <h1 class="text-2xl font-medium">{{ title }}</h1>
+        <p class="mt-4 text-zinc-500" data-phonepe-amount>{{ amount }}</p>
+        <p class="mt-4">{{ message }}</p>
+        <div class="mt-6 flex flex-wrap justify-center gap-4">
+            {% if mode == "waiting" %}
+                <a class="primary-button px-8 py-3" href="{{ check_url }}">{{ lang["app.status.check"] }}</a>
+                {% if continue_url %}<a class="secondary-button px-8 py-3" href="{{ continue_url }}" data-phonepe-continue>{{ lang["app.status.continue"] }}</a>{% endif %}
+            {% elif mode == "failed" %}
+                <form method="POST" action="{{ retry_action }}" data-phonepe-retry>
+                    {{ csrf_field() }}
+                    <input type="hidden" name="attempt" value="{{ retry_number }}">
+                    <button type="submit" class="primary-button px-8 py-3">{{ lang["app.status.retry"] }}</button>
+                </form>
+            {% elif mode == "unavailable" %}
+                <a class="primary-button px-8 py-3" href="{{ check_url }}">{{ lang["app.status.check"] }}</a>
+            {% endif %}
+            <a class="secondary-button px-8 py-3" href="{{ cart_url }}">{{ lang["app.status.cart"] }}</a>
+        </div>
+    </div>
+</div>
+{% endif %}{% endcall %}

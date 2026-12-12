@@ -1,0 +1,35 @@
+{
+    "app": {
+        "response": {
+            "provide-credentials": "Proszę podać prawidłowe dane uwierzytelniające PhonePe.",
+            "cart-not-found": "Nie znaleziono aktywnego koszyka. Proszę dodaj artykuły do koszyka przed przystąpieniem do płatności.",
+            "phonepe-payment-reference-missing": "Brakuje referencji płatności PhonePe.",
+            "phonepe-payment-pending": "Twoja płatność PhonePe jest nadal w toku. Proszę uzupełnij ją lub czekaj chwilę i sprawdź ponownie.",
+            "phonepe-payment-failed": "Twoja płatność PhonePe nie powiodła się. Proszę spróbuj ponownie.",
+            "invalid-transaction": "Transakcja jest nieprawidłowa. Proszę spróbuj ponownie.",
+            "payment-success": "Twoja płatność była pomyślna. Twoje zamówienie zostało złożone.",
+            "order-creation-failed": "Podczas tworzenia zamówienia po płatności pojawił się problem. Prosimy skontaktować się z pomocą techniczną.",
+            "supported-currency-error": "Waluta :currency nie jest obsługiwana. Obsługiwane waluty: :supportedCurrencies."
+        },
+        "title": "PhonePe",
+        "description": "Zapłać przez UPI, kartą lub bankowością internetową w PhonePe.",
+        "status": {
+            "title": "Płatność za zamówienie #:order",
+            "amount": "Do zapłaty: :amount",
+            "waiting": "Czekamy, aż PhonePe potwierdzi płatność. Ta strona sprawdzi to ponownie za kilka sekund.",
+            "failed": "Płatność PhonePe nie została dokończona. Nie pobrano za nią pieniędzy. Możesz spróbować ponownie.",
+            "canceled": "To zamówienie zostało anulowane. Jeśli mimo to zapłaciłeś, skontaktuj się ze sklepem: wpłata zostanie rozliczona.",
+            "unavailable": "PhonePe nie może teraz przyjąć tej płatności. Spróbuj później lub skontaktuj się ze sklepem.",
+            "check": "Sprawdź ponownie",
+            "retry": "Zapłać przez PhonePe",
+            "continue": "Przejdź do PhonePe",
+            "cart": "Wróć do koszyka"
+        },
+        "comment": {
+            "paid": "PhonePe: zapłacono :amount (zamówienie PhonePe :order, transakcja :transaction).",
+            "canceled-paid": "PhonePe: zapłacono :amount (transakcja :transaction) po anulowaniu zamówienia. Do rozliczenia ręcznie.",
+            "second-payment": "PhonePe: potwierdzono kolejną płatność tego zamówienia (transakcja :transaction). Do zwrotu.",
+            "mismatch": "PhonePe: status :merchant_order nie zgadza się z zamówieniem (:reason). Niczego nie rozliczono."
+        }
+    }
+}
