@@ -25,6 +25,7 @@ pub mod payments;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
+use rusty_register::support::core::config as core_config;
 
 pub use config::PhonePeConfig;
 pub use gateway::PhonePeGateway;
@@ -53,6 +54,11 @@ impl ServiceProvider for PhonePeServiceProvider {
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
         admin_config::install();
+
+        let key = "payment_methods.phonepe.title";
+        if core_config::get(key).is_none() {
+            core_config::set(key, "PhonePe".into());
+        }
 
         Ok(())
     }
