@@ -19,6 +19,7 @@ use rusty_register_phonepe::PhonePeServiceProvider;
 use rusty_register_phonepe::models::{PhonePeAttempt, PhonePeEvent, PhonePePayment};
 use serde_json::{Value, json};
 
+use crate::fixture::OtherMethodProvider;
 use crate::mock::{API, AUTH, CLIENT_ID, CLIENT_SECRET, MERCHANT_ID};
 
 /// The settings of a storefront paying through the stand-in, with `envs` over them.
@@ -50,6 +51,28 @@ fn storefront(envs: &[(&str, &str)]) -> Application {
         })
         .with_envs(phonepe_envs(envs))
         .create()
+}
+
+/// The storefront with another payment plugin installed beside PhonePe: the tests' own
+/// `test_offline` method (`fixture`).
+fn storefront_with_other_method(envs: &[(&str, &str)]) -> Application {
+    rusty_register::testing::configure()
+        .with_providers(|providers| {
+            providers.add(PhonePeServiceProvider);
+            providers.add(OtherMethodProvider);
+        })
+        .with_envs(phonepe_envs(envs))
+        .create()
+}
+
+/// Enabled, beside another payment plugin.
+pub fn enabled_with_other_method() -> Application {
+    storefront_with_other_method(&[])
+}
+
+/// Installed but not enabled, beside another payment plugin.
+pub fn disabled_with_other_method() -> Application {
+    storefront_with_other_method(&[("PHONEPE_ENABLED", "")])
 }
 
 /// Enabled, configured from the environment.
@@ -306,11 +329,16 @@ impl<'a> Shopper<'a> {
         self.post_json(&url, json!({ "payment": { "method": method } })).await
     }
 
+    /// Submits the order, whatever checkout answers.
+    pub async fn submit_order(&self) -> laravel::Result<TestResponse> {
+        Ok(self
+            .post_json(&routes::url("shop.checkout.onepage.orders.store", vec![])?, json!({}))
+            .await)
+    }
+
     /// Places the order; returns where checkout sends the shopper.
     pub async fn place_order(&self) -> laravel::Result<String> {
-        let response = self
-            .post_json(&routes::url("shop.checkout.onepage.orders.store", vec![])?, json!({}))
-            .await;
+        let response = self.submit_order().await?;
         response.assert_ok();
 
         Ok(response.json()["data"]["redirect_url"]
@@ -348,6 +376,15 @@ pub async fn order_of(page_url: &str) -> laravel::Result<(Order, PhonePePayment)
     let order = Order::find_or_fail(payment.order_key()).await?;
 
     Ok((order, payment))
+}
+
+/// How many orders, PhonePe payments and order transactions the database holds.
+pub async fn counts() -> laravel::Result<(u64, u64, u64)> {
+    Ok((
+        db::table("orders").count().await?,
+        db::table("phonepe_payments").count().await?,
+        db::table("order_transactions").count().await?,
+    ))
 }
 
 pub async fn attempts_of(payment: &PhonePePayment) -> laravel::Result<Vec<PhonePeAttempt>> {

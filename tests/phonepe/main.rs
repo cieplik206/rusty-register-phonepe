@@ -4,12 +4,14 @@
 
 #![recursion_limit = "256"]
 
+mod fixture;
 mod mock;
 mod support;
 
 mod admin;
 mod availability;
 mod checkout;
+mod history;
 mod retries;
 mod returns;
 mod webhook;

@@ -4,9 +4,14 @@
 
 use laravel::testing::prelude::*;
 
+use rusty_register::models::sales::{Order, OrderPayment};
+use rusty_register::support::translator::trans;
+
+use crate::fixture::OTHER_METHOD;
 use crate::mock::{CLIENT_ID, CLIENT_SECRET, MERCHANT_ID, Mock};
 use crate::support::{
-    Shopper, disabled, enabled, order_with, product, sell_in, sell_in_inr, set_admin_config, without_env_credentials,
+    Shopper, counts, disabled, disabled_with_other_method, enabled, enabled_with_other_method, order_with, product,
+    sell_in, sell_in_inr, set_admin_config, without_env_credentials,
 };
 
 async fn listed<'a>(app: &'a Application, currency: &str) -> laravel::Result<(Shopper<'a>, Vec<String>)> {
@@ -18,12 +23,27 @@ async fn listed<'a>(app: &'a Application, currency: &str) -> laravel::Result<(Sh
     Ok((shopper, listed))
 }
 
+/// The core ships no payment method: with PhonePe unavailable and no other payment plugin,
+/// checkout lists nothing, refuses PhonePe and a method no plugin registers (such as the core's
+/// former `cashondelivery`), and places no order.
 async fn offers_nothing(app: &Application, currency: &str) -> laravel::Result<()> {
     let (shopper, listed) = listed(app, currency).await?;
-    assert!(!listed.contains(&"phonepe".to_owned()), "{listed:?}");
-    assert!(!listed.is_empty(), "the core's methods stay: {listed:?}");
+    assert!(listed.is_empty(), "no payment plugin offers anything: {listed:?}");
 
     shopper.choose("phonepe").await.assert_status(403);
+    shopper.choose("cashondelivery").await.assert_status(403);
+    assert_no_order_placed(&shopper).await
+}
+
+/// Submitting the cart places nothing: no order, no PhonePe payment, no transaction.
+async fn assert_no_order_placed(shopper: &Shopper<'_>) -> laravel::Result<()> {
+    let submitted = shopper.submit_order().await?;
+    submitted.assert_status(500);
+    assert_eq!(
+        submitted.json()["message"],
+        trans("shop::app.checkout.cart.specify-payment-method", &[]).as_str()
+    );
+    assert_eq!(counts().await?, (0, 0, 0));
 
     Ok(())
 }
@@ -147,6 +167,74 @@ async fn credentials_a_store_saved_in_the_admin_panel_keep_working(app: Applicat
         .assert_redirect_contains("https://mercury.phonepe.test/");
     assert_eq!(phonepe.tokens_issued(), 1);
     assert_eq!(phonepe.pay_requests()[0]["amount"], 9_999);
+
+    Ok(())
+}
+
+#[laravel::test(app = enabled)]
+async fn phonepe_switched_off_after_it_was_chosen_places_no_order(app: Application) -> laravel::Result<()> {
+    let phonepe = Mock::new();
+    let _fake = phonepe.install();
+    let (shopper, listed) = listed(&app, "INR").await?;
+    assert_eq!(listed, vec!["phonepe".to_owned()]);
+    shopper.choose("phonepe").await.assert_ok();
+
+    set_admin_config("active", "0").await?;
+
+    assert_no_order_placed(&shopper).await?;
+    assert!(phonepe.pay_requests().is_empty());
+    assert_eq!(phonepe.tokens_issued(), 0);
+
+    Ok(())
+}
+
+#[laravel::test(app = enabled_with_other_method)]
+async fn phonepe_sits_beside_another_payment_plugin(app: Application) -> laravel::Result<()> {
+    let phonepe = Mock::new();
+    let _fake = phonepe.install();
+    let (shopper, mut listed) = listed(&app, "INR").await?;
+    listed.sort();
+    assert_eq!(listed, vec!["phonepe".to_owned(), OTHER_METHOD.to_owned()]);
+
+    // The other plugin's order is its own: PhonePe opens no payment and calls nothing.
+    shopper.choose(OTHER_METHOD).await.assert_ok();
+    let next = shopper.place_order().await?;
+    assert!(next.contains("/checkout/onepage/success"), "{next}");
+    let order = Order::query().first().await?.expect("the order is placed");
+    let paid_with = OrderPayment::query()
+        .filter(OrderPayment::order_id.eq(order.id))
+        .first()
+        .await?
+        .expect("the order's payment");
+    assert_eq!(paid_with.method, OTHER_METHOD);
+    assert_eq!(counts().await?, (1, 0, 0));
+    assert!(phonepe.pay_requests().is_empty());
+
+    // And PhonePe still takes the next shopper's order.
+    let product = product(&app, "120.00").await?;
+    let (_, page, phonepe_order, payment) = order_with(&app, &product, false).await?;
+    assert!(page.contains("/phonepe/pay/"), "{page}");
+    assert_ne!(phonepe_order.id, order.id);
+    assert_eq!(payment.amount, 12_000);
+    assert_eq!(counts().await?, (2, 1, 0));
+
+    Ok(())
+}
+
+#[laravel::test(app = disabled_with_other_method)]
+async fn a_disabled_phonepe_leaves_the_other_payment_plugin_alone(app: Application) -> laravel::Result<()> {
+    let phonepe = Mock::new();
+    let _fake = phonepe.install();
+    let (shopper, listed) = listed(&app, "INR").await?;
+    assert_eq!(listed, vec![OTHER_METHOD.to_owned()]);
+
+    shopper.choose("phonepe").await.assert_status(403);
+    shopper.choose(OTHER_METHOD).await.assert_ok();
+    let next = shopper.place_order().await?;
+    assert!(next.contains("/checkout/onepage/success"), "{next}");
+    assert_eq!(counts().await?, (1, 0, 0));
+    assert!(phonepe.pay_requests().is_empty());
+    assert_eq!(phonepe.tokens_issued(), 0);
 
     Ok(())
 }

@@ -2,6 +2,8 @@
 //! storefront's checkout and PhonePe (a local stand-in), on the host's migrated PostgreSQL
 //! database.
 
+#[path = "../../tests/phonepe/fixture.rs"]
+mod fixture;
 #[path = "../../tests/phonepe/mock.rs"]
 #[allow(dead_code)]
 mod mock;
@@ -13,13 +15,19 @@ use laravel::testing::prelude::*;
 use rusty_register::models::sales::Order;
 use rusty_register_phonepe::models::PhonePePayment;
 
+use fixture::{OTHER_METHOD, OtherMethodProvider};
 use mock::{MERCHANT_ID, Mock};
-use support::{Shopper, attempts_of, order_with, phonepe_envs, product, sell_in_inr, webhook, webhook_body};
+use support::{Shopper, attempts_of, counts, order_with, phonepe_envs, product, sell_in_inr, webhook, webhook_body};
 
 fn host(envs: Vec<(String, String)>) -> Application {
     let database = std::env::var("TEST_DATABASE_URL").ok();
 
     host::configure()
+        // The core ships no payment method; a shop's other payment plugin is played by the tests'
+        // own `test_offline` method, never by a real plugin.
+        .with_providers(|providers| {
+            providers.add(OtherMethodProvider);
+        })
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs(database.iter().map(|url| ("DATABASE_URL", url.as_str())))
         .with_envs([
@@ -62,12 +70,16 @@ async fn the_installed_plugin_stays_out_of_checkout_until_enabled(app: Applicati
     let shopper = Shopper::new(&app);
 
     let listed = shopper.prepare(&product, false).await?;
-    assert!(!listed.iter().any(|code| code == "phonepe"), "{listed:?}");
+    assert_eq!(listed, vec![OTHER_METHOD.to_owned()], "only the other plugin's method");
     shopper.choose("phonepe").await.assert_status(403);
+    // A method no installed plugin registers (the core's former cash on delivery) is refused too.
+    shopper.choose("cashondelivery").await.assert_status(403);
+    assert_eq!(counts().await?, (0, 0, 0));
 
-    shopper.choose("cashondelivery").await.assert_ok();
+    shopper.choose(OTHER_METHOD).await.assert_ok();
     let next = shopper.place_order().await?;
     assert!(next.contains("/checkout/onepage/success"), "{next}");
+    assert_eq!(counts().await?, (1, 0, 0), "no PhonePe payment is opened");
     let order = Order::query().first().await?.expect("the order is placed");
     println!(
         "EVIDENCE scenario=host-disabled order=#{} status={}",
@@ -86,6 +98,7 @@ async fn a_simple_product_is_bought_with_phonepe(app: Application) -> laravel::R
     let product = product(&app, "199.00").await?;
 
     let (shopper, page, order, payment) = order_with(&app, &product, false).await?;
+    assert!(phonepe.pay_requests().is_empty(), "placing the order calls nothing");
     shopper
         .get(&page)
         .await
